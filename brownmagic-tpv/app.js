@@ -1,4 +1,10 @@
-import { boxes, products } from "./products.js";
+import {
+  boxes,
+  products,
+  coffeeLines,
+  coffeeLine,
+  coffeeOptions,
+} from "./products.js";
 import { icon } from "./icons.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -24,9 +30,19 @@ const tones = [
   "#f2e7d6",
   "#f2e7d6",
   "#eae5d8",
+  "#f3e4d3",
+  "#f7e5cd",
+  "#ece4da",
+  "#f2e7d6",
+  "#f7ebe0",
   "#f1e0d6",
 ];
-const catalog = new Map([...products, ...boxes].map((p) => [p.id, p]));
+const coffeesById = new Map(
+  products.filter((p) => p.coffee).map((p) => [p.id, p]),
+);
+const catalog = new Map(
+  [...products, ...boxes, ...coffeeLines].map((p) => [p.id, p]),
+);
 const storageKey = "brownmagic-demo-v1";
 let state = { cart: {}, sales: [] };
 try {
@@ -117,12 +133,54 @@ function chooseBox() {
     "box-dialog",
   );
 }
+function chooseCoffee(coffee) {
+  const options = coffeeOptions(coffee);
+  const option = (key, id, label, extra, selected) =>
+    `<button data-${key}="${id}" aria-pressed="${selected}">${label}<small>${extra ? "+" + money(extra) : "Incluido"}</small></button>`;
+  show(
+    `<div class="between"><div class="coffee-title"><img src="${picture(coffee)}" alt=""><h2 id="modal-title">${coffee.name}</h2></div>${closeButton}</div>
+    <h3>Café</h3>
+    <div class="choices" role="group" aria-label="Tipo de café">
+      ${option("decaf", "no", "Normal", 0, true)}${option("decaf", "yes", "Descafeinado", 20, false)}
+    </div>
+    <h3>Leche o bebida vegetal</h3>
+    <div class="choices" role="group" aria-label="Leche o bebida vegetal">
+      ${options.map((m, i) => option("milk", m.id, m.name, m.extra, i === 0)).join("")}
+    </div>
+    <button id="add-coffee" class="primary"></button>`,
+    "coffee-dialog",
+  );
+
+  let decaf = false,
+    milk = options[0];
+  const refresh = () => {
+    const line = coffeeLine(coffee, decaf, milk);
+    $("#add-coffee").textContent = "Añadir · " + money(line.price);
+    $("#add-coffee").dataset.variant = line.id;
+  };
+  modal.querySelectorAll(".choices button").forEach((btn) => {
+    btn.onclick = () => {
+      for (const other of btn.parentElement.children)
+        other.setAttribute("aria-pressed", String(other === btn));
+      if (btn.dataset.milk)
+        milk = options.find((m) => m.id === btn.dataset.milk);
+      else decaf = btn.dataset.decaf === "yes";
+      refresh();
+    };
+  });
+  refresh();
+}
 function drawCart() {
   const rows = basket(),
     total = sum(rows),
     count = rows.reduce((n, r) => n + r.qty, 0);
   document.querySelectorAll("[data-add]").forEach((btn) => {
-    const n = state.cart[btn.dataset.add] || 0;
+    const base = btn.dataset.add;
+    const n = rows.reduce(
+      (qty, row) =>
+        qty + (row.id === base || row.id.startsWith(base + ":") ? row.qty : 0),
+      0,
+    );
     btn.classList.toggle("is-added", n > 0);
     const badge = btn.querySelector(".badge");
     badge.hidden = !n;
@@ -332,11 +390,16 @@ document.addEventListener("click", (e) => {
     drawGrid();
   }
   if (b.id === "box-picker") chooseBox();
-  if (d.size) modal.close();
-  if (d.size || d.add || d.more || d.less) {
-    adjust(d.size || d.add || d.more || d.less, d.less ? -1 : 1);
-    if (d.size || d.add) {
-      const row = $("#lines").querySelector(`[data-more="${d.size || d.add}"]`);
+  if (d.add && coffeesById.has(d.add)) {
+    chooseCoffee(coffeesById.get(d.add));
+    return;
+  }
+  if (d.size || d.variant) modal.close();
+  const added = d.size || d.variant || d.add;
+  if (added || d.more || d.less) {
+    adjust(added || d.more || d.less, d.less ? -1 : 1);
+    if (added) {
+      const row = $("#lines").querySelector(`[data-more="${added}"]`);
       row?.closest(".line").scrollIntoView({ block: "nearest" });
     }
   }

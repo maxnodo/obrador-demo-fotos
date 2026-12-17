@@ -985,3 +985,69 @@ dialog.box-dialog {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+dialog.coffee-dialog {
+  width: min(94vw, 620px);
+  padding: clamp(14px, 3vh, 24px);
+}
+.coffee-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.coffee-title img {
+  width: 64px;
+  height: 60px;
+  background: #f7ecdb;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.coffee-dialog h3 {
+  font-size: 15px;
+  margin: 15px 0 8px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choices button {
+  flex: 1 0 95px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 5px;
+  background: white;
+  border: 1px solid var(--border);
+  font-size: 15px;
+}
+.choices button[aria-pressed="true"] {
+  background: #e5f4ec;
+  color: var(--green);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px;
+}
+.choices small {
+  font-size: 13px;
+  font-weight: 550;
+}
+.coffee-dialog .primary {
+  margin-top: 22px;
+}
+@media (max-width: 560px) {
+  .choices button {
+    flex-basis: 42%;
+  }
+}
+@media (max-height: 500px) {
+  .coffee-title img {
+    display: none;
+  }
+  .coffee-dialog h3 {
+    margin: 8px 0 5px;
+  }
+  .choices button {
+    padding: 7px;
+  }
+  .coffee-dialog .primary {
+    margin-top: 10px;
+  }
+}

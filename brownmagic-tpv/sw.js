@@ -16,12 +16,18 @@ const files = [
   "assets/fraunces.woff2",
   "assets/caja-12.webp",
   "assets/espresso.webp",
+  "assets/espresso-doble.webp",
+  "assets/cortado.webp",
+  "assets/americano.webp",
+  "assets/cafe-con-leche.webp",
+  "assets/cappuccino.webp",
+
   "assets/logo.png",
   "assets/white-lady.webp",
   "assets/la-supreme.webp",
   "assets/dm-sans.woff2",
 ];
-const version = "brownmagic-demo-2";
+const version = "brownmagic-demo-3";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

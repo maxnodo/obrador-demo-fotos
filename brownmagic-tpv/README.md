@@ -1,6 +1,10 @@
 # Brown Magic · Caja de prueba
 
-Prototipo táctil con el catálogo público de [Brown Magic](https://wa.otronodo.com/brownmagic). Incluye seis galletas, 25 tamaños de caja y dos bebidas. Precios de cajas según la tarifa de Brown Magic. Logo e ilustraciones corresponden a una copia del catálogo, sin sincronización con producción. Las imágenes y la marca pertenecen a sus titulares.
+Prototipo táctil con el catálogo público de [Brown Magic](https://wa.otronodo.com/brownmagic). Incluye seis galletas, 25 tamaños de caja y siete bebidas. Precios de cajas según la tarifa de Brown Magic. Logo e ilustraciones originales del catálogo y cinco ilustraciones generadas para los nuevos cafés, sin sincronización con producción. Las imágenes y la marca pertenecen a sus titulares.
+
+## Bebidas
+
+La carta de Brown Magic incluye espresso 2,20 €, espresso doble 2,90 €, cortado 2,40 €, americano 2,40 €, café con leche 2,70 € y cappuccino 2,90 €. Descafeinado suma 0,20 €. Leche entera y sin lactosa incluidas. Avena o almendra suman 0,40 €. Ambos recargos se pueden combinar. El chocolate caliente tiene el precio provisional de 3,00 €.
 
 ## Cajas
 
@@ -8,7 +12,7 @@ Usá «Elegir caja» en Todos o Cajas para seleccionar de 6 a 30 galletas. Se ma
 
 ## Probar una venta
 
-1. Tocá dos veces The Original, una vez Black Magic y una vez Espresso. El total debe ser 7,60 €.
+1. Tocá dos veces The Original, una vez Black Magic y una vez Espresso y confirmá la opción normal sin leche. El total debe ser 7,60 €.
 2. Pulsá Cobrar y seleccioná 20 €. La caja indica 12,40 € de cambio.
 3. Confirmá la venta y pulsá Nueva venta. Abrí Mi día para revisar el registro.
 4. Tocá una venta para consultar el detalle o anularla. El botón CSV exporta el día seleccionado.
