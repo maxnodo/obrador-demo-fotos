@@ -52,6 +52,7 @@ try {
 } catch {
   $("#warning").hidden = false;
 }
+state.drawers ??= {};
 function persist() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
@@ -356,12 +357,12 @@ function adjust(id, by) {
   persist();
   drawCart();
 }
-function received() {
-  const [whole, fraction = ""] = input.split(",");
+function parseCents(value) {
+  const [whole, fraction = ""] = value.split(",");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 function updateCash() {
-  const change = received() - sum(basket());
+  const change = parseCents(input) - sum(basket());
   const field = $("#received");
   if (field.value !== input) field.value = input;
   const result = $("#change");
@@ -433,11 +434,12 @@ function enter(key) {
   updateCash();
 }
 function confirmSale() {
+  if (checkClosed()) return;
   if (pending) return;
   const rows = basket(),
     total = sum(rows),
     cash = payment === 0,
-    paid = cash ? received() : total;
+    paid = cash ? parseCents(input) : total;
   if (!rows.length || paid < total || rows.some(needsRecipe)) return;
   pending = true;
   const time = new Date();
@@ -461,6 +463,88 @@ function confirmSale() {
   );
 }
 const salesOnDay = () => state.sales.filter((s) => s.day === selectedDay);
+function variance(delta) {
+  if (!delta) return "Caja cuadrada";
+  return (delta < 0 ? "Faltan " : "Sobran ") + money(Math.abs(delta));
+}
+function drawerPanel(cash) {
+  const entry = state.drawers[selectedDay];
+  if (!entry) {
+    return `<div class="drawer"><div><b>Fondo inicial</b><small>Indicá con cuánto efectivo empezó la jornada.</small></div>
+      <button class="primary" id="open-day">Abrir caja</button></div>`;
+  }
+  const { opening, closed, counted } = entry;
+  const expected = opening + cash;
+  return `<div class="drawer">
+    <div><b>${closed ? "Caja cerrada" : "Caja abierta"}</b>
+      <small>Fondo ${money(opening)} + ventas en efectivo ${money(cash)}</small></div>
+    <div>Efectivo esperado<strong id="expected">${money(expected)}</strong></div>
+    ${counted != null ? `<div>Contado ${money(counted)}<b class="${counted === expected ? "" : "discrepancy"}">${variance(counted - expected)}</b></div>` : ""}
+    <div class="drawer-actions">${closed ? '<button class="secondary" id="reopen-day">Reabrir caja</button>' : '<button class="secondary" id="open-day">Editar fondo</button><button class="primary" id="close-day">Cerrar caja</button>'}</div>
+    </div>`;
+}
+function drawerDialog(closing, cash, label) {
+  const day = selectedDay;
+  const entry = state.drawers[day];
+  const expected = (entry?.opening ?? 0) + cash;
+  const title = closing ? "Cerrar caja" : entry ? "Editar fondo" : "Abrir caja";
+  show(
+    `<div class="between"><h2 id="modal-title">${title} · ${label}</h2>${closeButton}</div>
+  ${
+    closing
+      ? `<p>Fondo inicial ${money(entry.opening)} + ventas en efectivo ${money(cash)}</p>
+    <div class="change">Debería haber en caja<strong>${money(expected)}</strong></div>`
+      : "<p>Incluí únicamente el dinero que había antes de la primera venta. Si empezaste sin efectivo, ingresá 0.</p>"
+  }
+  <label for="drawer-value">${closing ? "Efectivo contado (opcional)" : "¿Con cuánto efectivo empezaste?"}</label>
+  <div class="cash-entry"><input id="drawer-value" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${!closing && entry ? (entry.opening / 100).toFixed(2).replace(".", ",") : ""}"> €</div>
+  <output id="balance" aria-live="polite"></output>
+  <button class="primary" id="save-drawer">${closing ? "Confirmar cierre" : "Guardar fondo"}</button>`,
+    "drawer-form",
+  );
+  const field = $("#drawer-value"),
+    save = $("#save-drawer"),
+    balance = $("#balance");
+  function check() {
+    const raw = field.value.trim().replace(".", ",");
+    const valid = validCash(raw) && /\d/.test(raw);
+    const value = valid ? parseCents(raw) : null;
+    save.disabled = !valid && !(closing && !raw);
+    balance.textContent =
+      raw && !valid
+        ? "Usá un importe positivo o cero, con hasta dos decimales."
+        : closing && valid
+          ? variance(value - expected)
+          : "";
+    balance.classList.toggle(
+      "discrepancy",
+      !!raw && (!valid || (closing && value !== expected)),
+    );
+    return value;
+  }
+  field.oninput = check;
+  check();
+  save.onclick = () => {
+    const value = check();
+    if (save.disabled) return;
+    state.drawers[day] = closing
+      ? { ...entry, closed: true, counted: value }
+      : { opening: value };
+    persist();
+    modal.close();
+    drawDay();
+  };
+}
+function checkClosed() {
+  if (!state.drawers[dayKey()]?.closed) return false;
+  ask(
+    "Caja cerrada",
+    "Para registrar otra venta, reabrí la caja desde Mi día. El ticket queda guardado.",
+    "Ir a Mi día",
+    () => navigate("day"),
+  );
+  return true;
+}
 function drawDay() {
   const all = salesOnDay(),
     active = all.filter((s) => !s.void);
@@ -482,12 +566,14 @@ function drawDay() {
       : new Date(selectedDay + "T12:00:00").toLocaleDateString("es-ES", {
           dateStyle: "medium",
         });
+  const cash = sum(active.filter((s) => s.method === 0));
   $("#day").innerHTML =
     `<div class="toolbar"><h1>Mi día</h1><div class="datebar">
     <button class="square" aria-label="Día anterior" data-shift="-1">${icon("chevron-left")}</button>
     <button data-shift="0">${icon("calendar-days")}${label}</button>
     <button class="square" aria-label="Día siguiente" data-shift="1" ${selectedDay === dayKey() ? "disabled" : ""}>${icon("chevron-right")}</button>
     <button class="secondary" id="csv" ${all.length ? "" : "disabled"}>${icon("download")} CSV</button></div></div>
+    ${drawerPanel(cash)}
     <div class="metrics">${["Total vendido", ...methods]
       .map((name, i) => {
         const part =
@@ -514,12 +600,30 @@ function drawDay() {
             `<details><summary>${s.time} · ${methods[s.method]} <strong>${s.void ? "Anulada" : money(s.total)}</strong></summary>
         <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id).name} · ${money(r.total)}${recipeText(r) ? `<br>${r.qty > 1 && r.mix ? "Por caja · " : ""}${recipeText(r)}` : ""}</li>`).join("")}</ul>
         ${s.method === 0 ? `<p>Recibido ${money(s.paid)} · Vuelto ${money(s.paid - s.total)}</p>` : ""}
-        ${s.void ? "" : button("void", s.id, "Anular venta", "danger")}</details>`,
+        ${s.void || state.drawers[selectedDay]?.closed ? "" : button("void", s.id, "Anular venta", "danger")}</details>`,
         )
         .join("") || "<p>No hay ventas para este día.</p>"
     }
     </section><section><h3>Productos vendidos</h3>${breakdown.map(([p, n]) => `<div class="between">${p}<b>× ${n}</b></div>`).join("") || "<p>Acá aparecerán las unidades vendidas.</p>"}</section></div>
     <div class="history"><p>Las ventas de prueba se guardan en este navegador. Exportá el CSV antes de borrar los datos del dispositivo.</p></div>`;
+  if ($("#open-day"))
+    $("#open-day").onclick = () => drawerDialog(false, cash, label);
+  if ($("#close-day"))
+    $("#close-day").onclick = () => drawerDialog(true, cash, label);
+  if ($("#reopen-day"))
+    $("#reopen-day").onclick = () =>
+      ask(
+        "¿Reabrir caja?",
+        "Se conservarán el fondo y las ventas. Tendrás que volver a hacer el cierre y el recuento.",
+        "Reabrir caja",
+        () => {
+          state.drawers[selectedDay] = {
+            opening: state.drawers[selectedDay].opening,
+          };
+          persist();
+          drawDay();
+        },
+      );
 }
 function exportDay() {
   const amount = (n) => (n / 100).toFixed(2).replace(".", ",");
@@ -614,6 +718,7 @@ document.addEventListener("click", (e) => {
       },
     );
   if (b.id === "pay") {
+    if (checkClosed()) return;
     const unfinished = basket().find(needsRecipe);
     if (unfinished) {
       chooseFlavors(catalog.get(unfinished.id), unfinished.id);

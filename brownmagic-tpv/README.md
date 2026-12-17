@@ -30,3 +30,7 @@ Es una simulación. No procesa pagos, emite facturas ni registra ventas en el co
 Sitio estático sin compilación. Para probar en local, ejecutá `python3 -m http.server 4217 --bind 127.0.0.1` y abrí http://127.0.0.1:4217/. Para desplegar una actualización, incrementá el identificador de caché de sw.js. Mantené juntas las rutas relativas de los archivos.
 
 Tipografías DM Sans y Fraunces. Iconos de Lucide. Licencias incluidas en licenses/.
+
+## Cierre diario
+
+En «Mi día», elegí «Abrir caja» y anotá el efectivo inicial, incluso si es cero. Se puede cargar después de la primera venta. El efectivo esperado suma el fondo y los importes netos de las ventas en efectivo vigentes de la fecha elegida. No contempla retiradas ni aportes posteriores. En «Cerrar caja» podés ingresar el efectivo contado para comprobar la diferencia. Reabrir permite corregir el fondo, cobrar o anular ventas y requiere un nuevo cierre. Los datos se guardan en el navegador de esta tablet.
