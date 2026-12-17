@@ -21,9 +21,18 @@ const files = [
   "assets/la-supreme.webp",
   "assets/dm-sans.woff2",
 ];
-const version = "brownmagic-demo-1";
+const version = "brownmagic-demo-2";
 self.addEventListener("install", (event) =>
-  event.waitUntil(caches.open(version).then((cache) => cache.addAll(files))),
+  event.waitUntil(
+    caches
+      .open(version)
+      .then((cache) =>
+        cache.addAll(
+          files.map((path) => new Request(path, { cache: "reload" })),
+        ),
+      )
+      .then(() => self.skipWaiting()),
+  ),
 );
 self.addEventListener("activate", (event) =>
   event.waitUntil(

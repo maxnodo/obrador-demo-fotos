@@ -1,4 +1,4 @@
-import { products } from "./products.js";
+import { boxes, products } from "./products.js";
 import { icon } from "./icons.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,7 +26,7 @@ const tones = [
   "#eae5d8",
   "#f1e0d6",
 ];
-const catalog = new Map(products.map((p) => [p.id, p]));
+const catalog = new Map([...products, ...boxes].map((p) => [p.id, p]));
 const storageKey = "brownmagic-demo-v1";
 let state = { cart: {}, sales: [] };
 try {
@@ -55,7 +55,7 @@ const basket = () =>
   Object.entries(state.cart)
     .filter(([id]) => catalog.has(id))
     .map(([id, qty]) => ({ id, qty, total: catalog.get(id).price * qty }));
-const picture = (p) => `assets/${p.id}.webp`;
+const picture = (p) => `assets/${p.image ?? p.id}.webp`;
 const button = (key, value, label, cls = "") =>
   `<button class="${cls}" data-${key}="${value}">${label}</button>`;
 const closeButton = `<button class="square" aria-label="Cerrar" data-close>${icon("x")}</button>`;
@@ -91,8 +91,31 @@ function drawGrid() {
         : "",
     )
     .join("");
+  const lastBox = $('[data-add="caja-30"]');
+  lastBox?.insertAdjacentHTML(
+    "afterend",
+    `
+    <button id="box-picker" aria-haspopup="dialog">
+      ${icon("package")}<b>Elegir caja</b><span>6 a 30 galletas</span>
+    </button>`,
+  );
   $("#grid").scrollTop = 0;
   drawCart();
+}
+function chooseBox() {
+  show(
+    `<div class="between"><h2 id="modal-title">Galletas por caja</h2>${closeButton}</div>
+    <p>Tocá una cantidad para añadir una caja al ticket.</p>
+    <div class="sizes">${boxes
+      .map(
+        (box) =>
+          `<button data-size="${box.id}" aria-label="Añadir ${box.name}, ${money(box.price)}">
+        <b>${box.size}</b><span>${money(box.price)}</span>
+      </button>`,
+      )
+      .join("")}</div>`,
+    "box-dialog",
+  );
 }
 function drawCart() {
   const rows = basket(),
@@ -220,7 +243,7 @@ const salesOnDay = () => state.sales.filter((s) => s.day === selectedDay);
 function drawDay() {
   const all = salesOnDay(),
     active = all.filter((s) => !s.void);
-  const breakdown = products
+  const breakdown = [...catalog.values()]
     .map((p) => [
       p.name,
       active
@@ -308,9 +331,14 @@ document.addEventListener("click", (e) => {
     category = d.category;
     drawGrid();
   }
-  if (d.add || d.more || d.less) {
-    adjust(d.add || d.more || d.less, d.less ? -1 : 1);
-    if (d.add) $("#lines").scrollTop = $("#lines").scrollHeight;
+  if (b.id === "box-picker") chooseBox();
+  if (d.size) modal.close();
+  if (d.size || d.add || d.more || d.less) {
+    adjust(d.size || d.add || d.more || d.less, d.less ? -1 : 1);
+    if (d.size || d.add) {
+      const row = $("#lines").querySelector(`[data-more="${d.size || d.add}"]`);
+      row?.closest(".line").scrollIntoView({ block: "nearest" });
+    }
   }
   if (b.id === "empty")
     ask(

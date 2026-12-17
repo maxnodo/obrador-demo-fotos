@@ -1,3 +1,16 @@
+// Precio por caja en céntimos. Los dos últimos incrementos son de 1 €.
+export const boxes = Array.from({ length: 25 }, (_, i) => {
+  const size = i + 6;
+  return {
+    size,
+    id: `caja-${size}`,
+    name: `Caja de ${size}`,
+    category: "Cajas",
+    price: size <= 28 ? 1000 + i * 150 : size === 29 ? 4400 : 4500,
+    image: size <= 9 ? "caja-6" : size <= 21 ? "caja-12" : "caja-30",
+  };
+});
+
 export const products = [
   {
     id: "the-original",
@@ -35,24 +48,7 @@ export const products = [
     category: "Galletas",
     price: 180,
   },
-  {
-    id: "caja-6",
-    name: "Caja de 6",
-    category: "Cajas",
-    price: 1000,
-  },
-  {
-    id: "caja-12",
-    name: "Caja de 12",
-    category: "Cajas",
-    price: 1900,
-  },
-  {
-    id: "caja-30",
-    name: "Caja de 30",
-    category: "Cajas",
-    price: 4500,
-  },
+  ...boxes.filter((box) => ["caja-6", "caja-12", "caja-30"].includes(box.id)),
   {
     id: "espresso",
     name: "Espresso",

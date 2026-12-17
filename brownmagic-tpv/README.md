@@ -1,6 +1,10 @@
 # Brown Magic · Caja de prueba
 
-Prototipo táctil con el catálogo público de [Brown Magic](https://wa.otronodo.com/brownmagic). Incluye seis galletas, tres cajas y dos bebidas. Precios, logo e ilustraciones corresponden a una copia del catálogo, sin sincronización con producción. Las imágenes y la marca pertenecen a sus titulares.
+Prototipo táctil con el catálogo público de [Brown Magic](https://wa.otronodo.com/brownmagic). Incluye seis galletas, 25 tamaños de caja y dos bebidas. Precios de cajas según la tarifa de Brown Magic. Logo e ilustraciones corresponden a una copia del catálogo, sin sincronización con producción. Las imágenes y la marca pertenecen a sus titulares.
+
+## Cajas
+
+Usá «Elegir caja» en Todos o Cajas para seleccionar de 6 a 30 galletas. Se mantienen los tres accesos directos. El precio va de 10 € a 43 € en pasos de 1,50 € hasta 28 unidades. Las cajas de 29 y 30 cuestan 44 € y 45 €. El botón + del ticket agrega otra caja del mismo tamaño. Las galletas sueltas mantienen su precio individual.
 
 ## Probar una venta
 

@@ -931,3 +931,57 @@ details ul {
     transition: none;
   }
 }
+#box-picker {
+  flex-direction: column;
+  border: 1.5px dashed #997047;
+  border-radius: 18px;
+  color: #634326;
+  background: #fff5e3;
+  gap: 4px;
+  padding: 4px;
+}
+#box-picker svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+}
+#box-picker span {
+  font-size: clamp(12px, 1.3vw, 16px);
+  font-weight: 550;
+}
+#box-picker b {
+  font-size: clamp(14px, 1.45vw, 20px);
+}
+dialog.box-dialog {
+  width: min(96vw, 680px);
+  padding: clamp(12px, 2vw, 22px);
+}
+.box-dialog p {
+  font-size: 15px;
+  margin: 6px 0 14px;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: clamp(5px, 1vw, 10px);
+}
+.sizes button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: clamp(54px, 12dvh, 84px);
+  padding: 2px;
+  background: #faf0df;
+  border: 1px solid #e8d8c2;
+}
+.sizes button b {
+  font-size: clamp(19px, 2.4vw, 25px);
+}
+.sizes button span {
+  font-size: clamp(12px, 1.6vw, 16px);
+  color: #774923;
+}
+@media (max-width: 380px) {
+  .sizes {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
