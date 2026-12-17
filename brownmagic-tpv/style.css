@@ -1234,3 +1234,56 @@ dialog.mix-dialog {
     font-size: 13px;
   }
 }
+.cash-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  min-height: 54px;
+  border: 1px solid var(--green);
+  border-radius: 15px;
+  background: white;
+  font-weight: 650;
+  cursor: text;
+}
+.cash-entry:focus-within {
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.cash-entry span {
+  display: flex;
+  gap: 5px;
+  font-size: 22px;
+  font-weight: 750;
+  color: var(--green);
+}
+#received {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  border: 0;
+  outline: none;
+  width: 6.3em;
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .cash-entry {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .cash-entry span {
+    font-size: 19px;
+  }
+}
+@media (max-width: 680px) {
+  .cash-entry {
+    flex-direction: column;
+    align-items: start;
+  }
+  #received {
+    width: 5.7em;
+    text-align: left;
+  }
+}

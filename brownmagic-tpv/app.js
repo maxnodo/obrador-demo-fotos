@@ -362,13 +362,16 @@ function received() {
 }
 function updateCash() {
   const change = received() - sum(basket());
-  $("#received").textContent = (input || "0") + " €";
-  $("#change").classList.toggle("short", change < 0);
-  $("#change").innerHTML =
-    (change < 0 ? "Faltan" : "Devolver") +
-    "<strong>" +
-    money(Math.abs(change)) +
-    "</strong>";
+  const field = $("#received");
+  if (field.value !== input) field.value = input;
+  const result = $("#change");
+  result.classList.toggle("short", !!input && change < 0);
+  result.innerHTML = !input
+    ? "Vuelto a entregar<strong>—</strong>"
+    : (change < 0 ? "Faltan" : "Vuelto a entregar") +
+      "<strong>" +
+      money(Math.abs(change)) +
+      "</strong>";
   $("#confirm").disabled = change < 0;
 }
 function paymentDialog() {
@@ -389,14 +392,33 @@ function paymentDialog() {
       <div class="keypad">${keys.map((k) => (k === "erase" ? `<button data-key="erase" aria-label="Borrar cifra">${icon("delete")}</button>` : button("key", k, k))).join("")}</div></div>
       <div class="pay-info">
         <div class="between">Total <strong>${money(total)}</strong></div>
-        <div class="between">Recibido <strong id="received"></strong></div>
+        <label class="cash-entry">¿Con cuánto paga?
+          <span><input id="received" type="text" inputmode="none" autocomplete="off" placeholder="0,00" aria-label="¿Con cuánto paga?" /> €</span>
+        </label>
         <div class="change" id="change" aria-live="polite"></div>${confirm}
       </div></div>`
         : `<div class="change">Total en ${methods[payment]}<strong>${money(total)}</strong></div><p>Solo se registrará la forma de pago en esta demo. No se realizará un cargo real.</p>${confirm}`),
     "payment",
   );
-  if (!payment) updateCash();
+  if (!payment) {
+    const field = $("#received");
+    field.oninput = () => {
+      const value = field.value.replace(".", ",");
+      if (validCash(value)) {
+        input = value.replace(/^,/, "0,");
+        replace = false;
+      }
+      updateCash();
+    };
+    field.onfocus = () => {
+      field.select();
+      replace = true;
+    };
+    updateCash();
+    field.focus({ preventScroll: true });
+  }
 }
+const validCash = (value) => /^\d{0,7}(,\d{0,2})?$/.test(value);
 function enter(key) {
   if (key === "erase") {
     input = input.slice(0, -1);
@@ -405,7 +427,7 @@ function enter(key) {
     const candidate = (input + key)
       .replace(/^,/, "0,")
       .replace(/^0+(?=\d)/, "");
-    if (/^\d{0,7}(,\d{0,2})?$/.test(candidate)) input = candidate;
+    if (validCash(candidate)) input = candidate;
   }
   replace = false;
   updateCash();
@@ -433,7 +455,7 @@ function confirmSale() {
   drawCart();
   show(
     `${icon("circle-check")}<h2 id="modal-title">Venta registrada</h2><p>${methods[payment]} · ${money(total)} · Demo</p>
-  ${cash ? `<div class="change">Devolver<strong>${money(paid - total)}</strong></div>Recibido ${money(paid)}` : ""}
+  ${cash ? `<div class="change">Vuelto a entregar<strong>${money(paid - total)}</strong></div>Recibido ${money(paid)}` : ""}
   <button class="primary" data-close>Nueva venta ${icon("arrow-right")}</button>`,
     "ok",
   );
@@ -491,7 +513,7 @@ function drawDay() {
           (s) =>
             `<details><summary>${s.time} · ${methods[s.method]} <strong>${s.void ? "Anulada" : money(s.total)}</strong></summary>
         <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id).name} · ${money(r.total)}${recipeText(r) ? `<br>${r.qty > 1 && r.mix ? "Por caja · " : ""}${recipeText(r)}` : ""}</li>`).join("")}</ul>
-        ${s.method === 0 ? `<p>Recibido ${money(s.paid)} · Cambio ${money(s.paid - s.total)}</p>` : ""}
+        ${s.method === 0 ? `<p>Recibido ${money(s.paid)} · Vuelto ${money(s.paid - s.total)}</p>` : ""}
         ${s.void ? "" : button("void", s.id, "Anular venta", "danger")}</details>`,
         )
         .join("") || "<p>No hay ventas para este día.</p>"
