@@ -1,6 +1,7 @@
 const files = [
   "./",
   "index.html",
+  "conectar.html",
   "app.js",
   "products.js",
   "icons.js",
@@ -27,7 +28,7 @@ const files = [
   "assets/la-supreme.webp",
   "assets/dm-sans.woff2",
 ];
-const version = "brownmagic-demo-7";
+const version = "brownmagic-demo-8";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

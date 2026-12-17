@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Conectar · Brown Magic</title>
+    <style>
+      body {
+        background: #f6f2ec;
+        color: #392419;
+        font: 18px system-ui;
+        max-width: 26rem;
+        margin: 15vh auto;
+        padding: 24px;
+        text-align: center;
+      }
+      button {
+        color: white;
+        background: #16634e;
+        padding: 14px 22px;
+        font: inherit;
+        border: 0;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Brown Magic</h1>
+    <p role="status">Abriendo el acceso privado…</p>
+    <button hidden onclick="location.reload()">Reintentar</button>
+    <script type="module">
+      // Earlier service workers ignore query strings and serve a cached, local-only TPV.
+      // This new path lets those clients install the update before opening the form.
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.register("./sw.js", {
+            updateViaCache: "none",
+          });
+          if (!reg.installing && !reg.waiting)
+            await reg.update().catch(() => {});
+          const worker = reg.installing || reg.waiting || reg.active;
+          if (worker && worker.state !== "activated")
+            await new Promise((resolve, reject) => {
+              const check = () => {
+                if (worker.state === "activated") resolve();
+                if (worker.state === "redundant") reject();
+              };
+              worker.addEventListener("statechange", check);
+              check();
+            });
+        }
+        location.replace("./?conectar");
+      } catch {
+        document.querySelector("p").textContent =
+          "No se pudo actualizar el TPV. Revisá la conexión y volvé a intentar. Los datos locales se conservan.";
+        document.querySelector("button").hidden = false;
+      }
+    </script>
+  </body>
+</html>

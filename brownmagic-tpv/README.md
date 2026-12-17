@@ -38,7 +38,7 @@ En «Mi día», elegí «Abrir caja» y anotá el efectivo inicial, incluso si e
 
 ## Histórico privado
 
-En Mi día, tocá Demo local e ingresá la clave de caja en una sola tablet. La clave de consulta sirve para otros dispositivos. Cada clave y la copia del histórico quedan guardadas en el almacenamiento local del navegador, compartido por las páginas del mismo origen. Usá dispositivos de confianza. Para quitar la copia privada, vaciá el ticket, esperá a que no haya envíos pendientes y tocá el estado de conexión y Desvincular dispositivo. Conservá la clave fuera del navegador.
+Abrí conectar.html o, en Mi día, tocá Conectar e ingresá la clave de caja en una sola tablet. La clave de consulta sirve para otros dispositivos. Cada clave y la copia del histórico quedan guardadas en el almacenamiento local del navegador, compartido por las páginas del mismo origen. Usá dispositivos de confianza. Para quitar la copia privada, vaciá el ticket, esperá a que no haya envíos pendientes y tocá el estado de conexión y Desvincular dispositivo. Conservá la clave fuera del navegador.
 
 Solo al vincular la primera caja con el histórico vacío se pueden importar los registros locales. Importá únicamente si todos corresponden a operaciones reales. La demo conserva su propia copia.
 

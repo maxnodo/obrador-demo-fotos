@@ -63,7 +63,7 @@ const apiKey =
 const endpoint = "https://wa-api.otronodo.com/rest/v1/rpc/bm_tpv_sync";
 let blocked = false;
 let syncing = false,
-  status = linked ? "Conectando" : "Demo local";
+  status = linked ? "Conectando" : "Conectar";
 function persist() {
   if (linked && blocked) return false;
   try {
@@ -180,7 +180,7 @@ async function syncNow() {
   }
 }
 function connection() {
-  const title = `<div class="between"><h2 id="modal-title">Histórico privado</h2>${closeButton}</div>`;
+  const title = `<div class="between"><h2 id="modal-title">${linked ? "Histórico privado" : "Conectar dispositivo"}</h2>${closeButton}</div>`;
   if (linked) {
     show(
       title +
@@ -210,8 +210,8 @@ function connection() {
   const local = state.sales.length || Object.keys(state.drawers).length;
   show(
     title +
-      `<p>Ingresá tu clave de caja o de consulta solo en un dispositivo de confianza. El acceso quedará guardado en este navegador.</p>
- <label>Clave privada<input type="password" id="device" autocomplete="off" spellcheck="false"></label>
+      `<p>Para registrar ventas, pegá la clave de caja de Juan. Para ver el histórico, usá la clave de consulta. El acceso se guarda en este navegador.</p>
+ <label>Clave privada<input type="password" id="device" placeholder="Pegá tu clave aquí" autocomplete="off" spellcheck="false"></label>
  ${local ? `<label class="import"><input type="checkbox" id="import">Importar las ${state.sales.length} ventas locales y los fondos y cierres de este navegador. Solo si son reales y el histórico está vacío.</label>` : ""}
  <p>La demo se conserva por separado. Usá la clave de caja en una sola tablet.</p>
  <output id="link-error" role="status"></output><button class="primary" id="link">Conectar</button>`,
@@ -813,7 +813,7 @@ function drawDay() {
         .join("") || "<p>No hay ventas para este día.</p>"
     }
     </section><section><h3>Productos vendidos</h3>${breakdown.map(([p, n]) => `<div class="between">${p}<b>× ${n}</b></div>`).join("") || "<p>Acá aparecerán las unidades vendidas.</p>"}</section></div>
-    <div class="history"><p>${linked ? "Histórico privado de Brown Magic. Tocá el estado de conexión para actualizarlo." : "La demo se guarda en este navegador. Tocá Demo local para conectar con el histórico privado."}</p></div>`;
+    <div class="history"><p>${linked ? "Histórico privado de Brown Magic. Tocá el estado de conexión para actualizarlo." : "La demo se guarda en este navegador. Tocá Conectar para acceder al histórico privado."}</p></div>`;
   showStatus(status);
   $("#history-date").onchange = (e) => {
     const day = e.target.value;
@@ -1053,6 +1053,10 @@ if (linked) {
   window.addEventListener("storage", (e) => {
     if (e.key === cloudKey && e.newValue) location.reload();
   });
+}
+if (new URLSearchParams(location.search).has("conectar")) {
+  history.replaceState(null, "", location.pathname);
+  if (!linked) connection();
 }
 if (
   "serviceWorker" in navigator &&
