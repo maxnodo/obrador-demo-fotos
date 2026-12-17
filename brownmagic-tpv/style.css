@@ -1349,3 +1349,53 @@ dialog.mix-dialog {
 #balance.discrepancy {
   color: #963d19;
 }
+.cloud-tools,
+.cloud-tools label,
+.link-box .import {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cloud-tools {
+  justify-content: space-between;
+}
+.cloud-tools input,
+.link-box input[type="password"] {
+  font: inherit;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--border);
+  padding: 10px;
+  border-radius: 12px;
+}
+.demo.synced {
+  color: var(--green);
+  background: #def4e8;
+}
+.link-box input[type="password"],
+.link-box .secondary {
+  width: 100%;
+  margin-top: 10px;
+}
+.link-box .import {
+  flex-wrap: nowrap;
+  margin-top: 16px;
+}
+.link-box input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.link-box output {
+  color: #903b15;
+}
+.brand:after {
+  display: none;
+}
+.duplicate {
+  display: block;
+  padding: 36px;
+  margin: auto;
+  max-width: 500px;
+}

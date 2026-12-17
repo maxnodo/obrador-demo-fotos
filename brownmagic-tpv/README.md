@@ -1,4 +1,4 @@
-# Brown Magic · Caja de prueba
+# Brown Magic · TPV
 
 Prototipo táctil con el catálogo público de [Brown Magic](https://wa.otronodo.com/brownmagic). Incluye seis galletas, 25 tamaños de caja y siete bebidas. Precios de cajas según la tarifa de Brown Magic. Logo e ilustraciones originales del catálogo y cinco ilustraciones generadas para los nuevos cafés, sin sincronización con producción. Las imágenes y la marca pertenecen a sus titulares.
 
@@ -21,9 +21,9 @@ Mi día suma galletas sueltas y en cajas para cada uno de los seis sabores. Las 
 3. Confirmá la venta y pulsá Nueva venta. Abrí Mi día para revisar el registro.
 4. Tocá una venta para consultar el detalle o anularla. El botón CSV exporta el día seleccionado.
 
-En Chrome para Android se puede añadir a la pantalla de inicio. Abrí la página con internet la primera vez y esperá a que se guarden los recursos para utilizarla sin conexión. Si Chrome borra los datos del sitio se pierde el historial.
+En Chrome para Android se puede añadir a la pantalla de inicio. Abrí la página con internet la primera vez y esperá a que se guarden los recursos para utilizarla sin conexión. Si Chrome borra los datos del sitio se pierden la demo y los movimientos todavía pendientes de envío.
 
-Es una simulación. No procesa pagos, emite facturas ni registra ventas en el comercio. Los importes se calculan en céntimos. La hora y la fecha se toman del dispositivo. Las cajas se cuentan por unidad. Los registros de la demo se guardan en localStorage del navegador y no se comparten entre dispositivos. Usá una sola pestaña y datos de prueba.
+El TPV registra ventas. El procesamiento de pagos y la emisión de facturas quedan fuera de la aplicación. Los importes se calculan en céntimos. La hora y la fecha se toman del dispositivo. Las cajas se cuentan por unidad. Los registros de la demo se guardan en localStorage del navegador y no se comparten entre dispositivos. Usá una sola pestaña y datos de prueba.
 
 ## Desarrollo
 
@@ -33,4 +33,15 @@ Tipografías DM Sans y Fraunces. Iconos de Lucide. Licencias incluidas en licens
 
 ## Cierre diario
 
-En «Mi día», elegí «Abrir caja» y anotá el efectivo inicial, incluso si es cero. Se puede cargar después de la primera venta. El efectivo esperado suma el fondo y los importes netos de las ventas en efectivo vigentes de la fecha elegida. No contempla retiradas ni aportes posteriores. En «Cerrar caja» podés ingresar el efectivo contado para comprobar la diferencia. Reabrir permite corregir el fondo, cobrar o anular ventas y requiere un nuevo cierre. Los datos se guardan en el navegador de esta tablet.
+En «Mi día», elegí «Abrir caja» y anotá el efectivo inicial, incluso si es cero. Se puede cargar después de la primera venta. El efectivo esperado suma el fondo y los importes netos de las ventas en efectivo vigentes de la fecha elegida. No contempla retiradas ni aportes posteriores. En «Cerrar caja» podés ingresar el efectivo contado para comprobar la diferencia. Reabrir permite corregir el fondo, cobrar o anular ventas y requiere un nuevo cierre. La caja vinculada sincroniza estos datos con Supabase.
+
+
+## Histórico privado
+
+En Mi día, tocá Demo local e ingresá la clave de caja en una sola tablet. La clave de consulta sirve para otros dispositivos. Cada clave y la copia del histórico quedan guardadas en el almacenamiento local del navegador, compartido por las páginas del mismo origen. Usá dispositivos de confianza. Para quitar la copia privada, vaciá el ticket, esperá a que no haya envíos pendientes y tocá el estado de conexión y Desvincular dispositivo. Conservá la clave fuera del navegador.
+
+Solo al vincular la primera caja con el histórico vacío se pueden importar los registros locales. Importá únicamente si todos corresponden a operaciones reales. La demo conserva su propia copia.
+
+El servidor registra los movimientos en brownmagic.journal con identificadores de evento únicos. La vista privada brownmagic.daily resume los importes por método, el fondo y el recuento en céntimos. La única función expuesta para el TPV es bm_tpv_sync. Requiere una clave de dispositivo aleatoria de 256 bits y usa su huella SHA-256 para decidir los permisos. Nunca publiques las claves de dispositivo. El cliente usa la clave anónima pública del catálogo.
+
+La migración db/001.sql se ejecuta una sola vez con psql y las variables writer_hash y reader_hash. La rotación de un acceso requiere reemplazar su huella en brownmagic.devices y volver a vincular el dispositivo. Verificá antes que no queden ventas pendientes. El histórico local completo está sujeto al límite de almacenamiento del navegador.

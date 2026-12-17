@@ -27,7 +27,7 @@ const files = [
   "assets/la-supreme.webp",
   "assets/dm-sans.woff2",
 ];
-const version = "brownmagic-demo-6";
+const version = "brownmagic-demo-7";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

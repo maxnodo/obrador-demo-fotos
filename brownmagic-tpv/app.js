@@ -43,9 +43,12 @@ const coffeesById = new Map(
 const catalog = new Map(
   [...products, ...boxes, ...coffeeLines].map((p) => [p.id, p]),
 );
-const storageKey = "brownmagic-demo-v1";
-let state = { cart: {}, sales: [] };
+const localKey = "brownmagic-demo-v1";
+const cloudKey = "brownmagic-private-v1";
+let storageKey = localKey;
+let state = { cart: {}, sales: [], drawers: {} };
 try {
+  if (localStorage.getItem(cloudKey)) storageKey = cloudKey;
   const previous = JSON.parse(localStorage.getItem(storageKey));
   if (previous && Array.isArray(previous.sales) && previous.cart)
     state = previous;
@@ -53,13 +56,216 @@ try {
   $("#warning").hidden = false;
 }
 state.drawers ??= {};
+const linked = !!state.device;
+const readOnly = linked && !state.write;
+const apiKey =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkzODk3OTY3LCJleHAiOjE5NTE1Nzc5Njd9.Z7RfBYa3cso070F0ofImLGqWcxUoyRKrPhS7eiuh2sA";
+const endpoint = "https://wa-api.otronodo.com/rest/v1/rpc/bm_tpv_sync";
+let blocked = false;
+let syncing = false,
+  status = linked ? "Conectando" : "Demo local";
 function persist() {
+  if (linked && blocked) return false;
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
     $("#warning").hidden = true;
+    return true;
   } catch {
     $("#warning").hidden = false;
+    return false;
   }
+}
+function showStatus(text) {
+  status = text;
+  for (const el of document.querySelectorAll("[data-sync]")) {
+    el.textContent = text;
+    el.classList.toggle("synced", text === "Al día" || text === "Solo lectura");
+  }
+}
+function record(kind, day, value) {
+  if (linked)
+    state.outbox.push({
+      uid: crypto.randomUUID(),
+      kind,
+      day,
+      value: structuredClone(value),
+    });
+  persist();
+  if (linked) syncNow();
+}
+async function rpc(device, rev, events) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { apikey: apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      device_key: device,
+      after_revision: rev,
+      changes: events,
+    }),
+    signal: AbortSignal.timeout(18000),
+    cache: "no-store",
+    credentials: "omit",
+  });
+  if (!response.ok)
+    throw new Error(
+      [401, 403].includes(response.status)
+        ? "Acceso denegado"
+        : response.status === 404
+          ? "Servicio pendiente"
+          : "Revisar conexión",
+    );
+  return response.json();
+}
+function applyEvent(target, { kind, day, value }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error();
+  if (kind === "sale") {
+    if (
+      !Number.isSafeInteger(value.id) ||
+      value.day !== day ||
+      !/^\d\d:\d\d$/.test(value.time) ||
+      !value.rows.every(
+        (r) =>
+          Number.isSafeInteger(r.qty) &&
+          Object.values(r.mix || {}).every(Number.isSafeInteger),
+      )
+    )
+      throw Error();
+    if (!target.sales.some((s) => s.id === value.id)) target.sales.push(value);
+  } else if (kind === "void") {
+    const sale = target.sales.find((s) => s.id === value.id);
+    if (sale) sale.void = true;
+  } else if (["drawer", "reopen"].includes(kind)) target.drawers[day] = value;
+  else throw Error();
+}
+async function exchange(target) {
+  let more,
+    changed = false;
+  do {
+    const sent = target.outbox.slice(0, 40);
+    const res = await rpc(target.device, target.rev, sent);
+    target.write = res.write;
+    for (const { rev, event } of res.changes) {
+      applyEvent(target, event);
+      target.rev = rev;
+      changed = true;
+    }
+    target.outbox.splice(0, sent.length);
+    more = target.rev < res.latest || target.outbox.length;
+  } while (more);
+  // New events may have been queued during a request.
+  if (changed) target.sales.sort((a, b) => a.id - b.id);
+  return changed;
+}
+async function syncNow() {
+  if (!linked || syncing || blocked) return;
+  syncing = true;
+  showStatus("Sincronizando");
+  try {
+    const changed = await exchange(state);
+    if (changed && !persist()) throw Error();
+    showStatus(readOnly ? "Solo lectura" : "Al día");
+    if (changed && !$("#day").hidden && !modal.open) drawDay();
+  } catch (err) {
+    for (const e of state.outbox) applyEvent(state, e);
+    if (state.outbox.length) persist();
+    showStatus(
+      state.outbox.length
+        ? "Pendientes · " + state.outbox.length
+        : err.message === "Acceso denegado"
+          ? "Acceso denegado"
+          : "Sin conexión",
+    );
+  } finally {
+    syncing = false;
+  }
+}
+function connection() {
+  const title = `<div class="between"><h2 id="modal-title">Histórico privado</h2>${closeButton}</div>`;
+  if (linked) {
+    show(
+      title +
+        `<p>${readOnly ? "Consulta de ventas y cierres" : "Caja de Juan"} · ${status}</p>
+ <p>${state.outbox.length ? "Quedan cambios por enviar. No borres los datos de este navegador." : "Las ventas se consultan en Mi día. Este navegador conserva el acceso y una copia local."}</p>
+ <button class="primary" id="retry">Actualizar ahora</button>
+ <button class="secondary" id="logout" ${state.outbox.length || syncing || Object.keys(state.cart).length ? "disabled" : ""}>Desvincular dispositivo</button>`,
+      "link-box",
+    );
+    $("#retry").onclick = () => {
+      modal.close();
+      syncNow();
+    };
+    $("#logout").onclick = () =>
+      ask(
+        "¿Desvincular dispositivo?",
+        "Se quitará la copia privada de este navegador. Guardá tu clave para volver a entrar.",
+        "Desvincular",
+        () => {
+          blocked = true;
+          localStorage.removeItem(cloudKey);
+          location.reload();
+        },
+      );
+    return;
+  }
+  const local = state.sales.length || Object.keys(state.drawers).length;
+  show(
+    title +
+      `<p>Ingresá tu clave de caja o de consulta solo en un dispositivo de confianza. El acceso quedará guardado en este navegador.</p>
+ <label>Clave privada<input type="password" id="device" autocomplete="off" spellcheck="false"></label>
+ ${local ? `<label class="import"><input type="checkbox" id="import">Importar las ${state.sales.length} ventas locales y los fondos y cierres de este navegador. Solo si son reales y el histórico está vacío.</label>` : ""}
+ <p>La demo se conserva por separado. Usá la clave de caja en una sola tablet.</p>
+ <output id="link-error" role="status"></output><button class="primary" id="link">Conectar</button>`,
+    "link-box",
+  );
+  const submit = $("#link"),
+    error = $("#link-error");
+  submit.onclick = async () => {
+    const device = $("#device").value.trim();
+    if (!/^[a-f0-9]{64}$/.test(device)) {
+      error.textContent = "Revisá la clave privada.";
+      return;
+    }
+    const migrate = $("#import")?.checked;
+    const target = {
+      cart: {},
+      sales: [],
+      drawers: {},
+      device,
+      rev: 0,
+      outbox: [],
+    };
+    submit.disabled = true;
+    error.textContent = "Consultando el histórico…";
+    try {
+      await exchange(target);
+      if (!modal.open || !submit.isConnected) return;
+      if (migrate) {
+        if (!target.write || target.rev !== 0) {
+          error.textContent =
+            "Importación cancelada. Usá la clave de caja con un histórico vacío o desmarcá la importación.";
+          return;
+        }
+        const add = (kind, day, value) => {
+          const event = { kind, day, value, uid: crypto.randomUUID() };
+          target.outbox.push(event);
+          applyEvent(target, event);
+        };
+        for (const s of state.sales) add("sale", s.day, s);
+        for (const [day, value] of Object.entries(state.drawers))
+          add("drawer", day, value);
+      }
+      localStorage.setItem(cloudKey, JSON.stringify(target));
+      location.reload();
+    } catch (e) {
+      error.textContent =
+        (["Acceso denegado", "Servicio pendiente"].includes(e.message)
+          ? e.message
+          : "No se pudo conectar o guardar el histórico") +
+        ". La demo sigue disponible.";
+    } finally {
+      submit.disabled = false;
+    }
+  };
 }
 const modal = $("#modal");
 let category = "Todos",
@@ -398,7 +604,7 @@ function paymentDialog() {
         </label>
         <div class="change" id="change" aria-live="polite"></div>${confirm}
       </div></div>`
-        : `<div class="change">Total en ${methods[payment]}<strong>${money(total)}</strong></div><p>Solo se registrará la forma de pago en esta demo. No se realizará un cargo real.</p>${confirm}`),
+        : `<div class="change">Total en ${methods[payment]}<strong>${money(total)}</strong></div><p>Se registrará la forma de pago. No se realizará un cargo real.</p>${confirm}`),
     "payment",
   );
   if (!payment) {
@@ -453,10 +659,11 @@ function confirmSale() {
     method: payment,
   });
   state.cart = {};
-  persist();
+  const sale = state.sales.at(-1);
+  record("sale", sale.day, sale);
   drawCart();
   show(
-    `${icon("circle-check")}<h2 id="modal-title">Venta registrada</h2><p>${methods[payment]} · ${money(total)} · Demo</p>
+    `${icon("circle-check")}<h2 id="modal-title">Venta registrada</h2><p>${methods[payment]} · ${money(total)}${linked ? "" : " · Demo"}</p>
   ${cash ? `<div class="change">Vuelto a entregar<strong>${money(paid - total)}</strong></div>Recibido ${money(paid)}` : ""}
   <button class="primary" data-close>Nueva venta ${icon("arrow-right")}</button>`,
     "ok",
@@ -530,7 +737,7 @@ function drawerDialog(closing, cash, label) {
     state.drawers[day] = closing
       ? { ...entry, closed: true, counted: value }
       : { opening: value };
-    persist();
+    record("drawer", day, state.drawers[day]);
     modal.close();
     drawDay();
   };
@@ -573,6 +780,7 @@ function drawDay() {
     <button data-shift="0">${icon("calendar-days")}${label}</button>
     <button class="square" aria-label="Día siguiente" data-shift="1" ${selectedDay === dayKey() ? "disabled" : ""}>${icon("chevron-right")}</button>
     <button class="secondary" id="csv" ${all.length ? "" : "disabled"}>${icon("download")} CSV</button></div></div>
+    <div class="cloud-tools"><button class="demo" data-sync></button><label>Ver fecha <input id="history-date" type="date" value="${selectedDay}" max="${dayKey()}"></label></div>
     ${drawerPanel(cash)}
     <div class="metrics">${["Total vendido", ...methods]
       .map((name, i) => {
@@ -598,14 +806,28 @@ function drawDay() {
         .map(
           (s) =>
             `<details><summary>${s.time} · ${methods[s.method]} <strong>${s.void ? "Anulada" : money(s.total)}</strong></summary>
-        <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id).name} · ${money(r.total)}${recipeText(r) ? `<br>${r.qty > 1 && r.mix ? "Por caja · " : ""}${recipeText(r)}` : ""}</li>`).join("")}</ul>
+        <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id)?.name ?? "Producto anterior"} · ${money(r.total)}${recipeText(r) ? `<br>${r.qty > 1 && r.mix ? "Por caja · " : ""}${recipeText(r)}` : ""}</li>`).join("")}</ul>
         ${s.method === 0 ? `<p>Recibido ${money(s.paid)} · Vuelto ${money(s.paid - s.total)}</p>` : ""}
         ${s.void || state.drawers[selectedDay]?.closed ? "" : button("void", s.id, "Anular venta", "danger")}</details>`,
         )
         .join("") || "<p>No hay ventas para este día.</p>"
     }
     </section><section><h3>Productos vendidos</h3>${breakdown.map(([p, n]) => `<div class="between">${p}<b>× ${n}</b></div>`).join("") || "<p>Acá aparecerán las unidades vendidas.</p>"}</section></div>
-    <div class="history"><p>Las ventas de prueba se guardan en este navegador. Exportá el CSV antes de borrar los datos del dispositivo.</p></div>`;
+    <div class="history"><p>${linked ? "Histórico privado de Brown Magic. Tocá el estado de conexión para actualizarlo." : "La demo se guarda en este navegador. Tocá Demo local para conectar con el histórico privado."}</p></div>`;
+  showStatus(status);
+  $("#history-date").onchange = (e) => {
+    const day = e.target.value;
+    if (day && day <= dayKey()) {
+      selectedDay = day;
+      drawDay();
+    }
+  };
+  if (readOnly) {
+    document
+      .querySelectorAll("#open-day,#close-day,#reopen-day,[data-void]")
+      .forEach((b) => b.remove());
+    return;
+  }
   if ($("#open-day"))
     $("#open-day").onclick = () => drawerDialog(false, cash, label);
   if ($("#close-day"))
@@ -620,7 +842,7 @@ function drawDay() {
           state.drawers[selectedDay] = {
             opening: state.drawers[selectedDay].opening,
           };
-          persist();
+          record("reopen", selectedDay, state.drawers[selectedDay]);
           drawDay();
         },
       );
@@ -648,7 +870,7 @@ function exportDay() {
             (r) =>
               r.qty +
               " x " +
-              catalog.get(r.id).name +
+              (catalog.get(r.id)?.name ?? "Producto anterior") +
               (r.mix ? " (" + recipeText(r) + " por caja)" : ""),
           )
           .join(" | "),
@@ -680,7 +902,12 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.go) navigate(d.go);
+  if ("sync" in d) {
+    connection();
+    return;
+  }
+  if (d.go) navigate(readOnly ? "day" : d.go);
+  if (readOnly && (d.void || b.id === "pay" || b.id === "confirm")) return;
   if (d.category) {
     category = d.category;
     drawGrid();
@@ -755,7 +982,7 @@ document.addEventListener("click", (e) => {
       "Anular venta",
       () => {
         state.sales.find((s) => s.id === Number(d.void)).void = true;
-        persist();
+        record("void", selectedDay, { id: Number(d.void) });
         drawDay();
       },
     );
@@ -779,8 +1006,54 @@ document
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
 $("#full").hidden = !document.fullscreenEnabled;
-navigate("sale");
+if (readOnly) $('[data-go="sale"]').hidden = true;
+navigate(readOnly ? "day" : "sale");
 drawGrid();
+showStatus(status);
+
+function startConnection() {
+  syncNow();
+  window.addEventListener("online", syncNow);
+  setInterval(() => {
+    if (!document.hidden && !modal.open) syncNow();
+  }, 30000);
+  window.addEventListener("storage", (e) => {
+    if (e.key === cloudKey && !e.newValue) location.reload();
+  });
+}
+if (linked) {
+  if (navigator.locks) {
+    document.body.inert = true;
+    navigator.locks.request(cloudKey, { ifAvailable: true }, (lock) => {
+      document.body.inert = false;
+      if (!lock) {
+        blocked = true;
+        document.body.innerHTML =
+          '<main class="duplicate"><h2>TPV abierto en otra pestaña</h2><p>Usá la pestaña que ya está abierta o cerrala antes de continuar acá.</p><button class="primary" id="reload">Volver a intentar</button></main>';
+        $("#reload").onclick = () => location.reload();
+        return;
+      }
+      startConnection();
+      return new Promise((resolve) =>
+        window.addEventListener(
+          "pagehide",
+          () => {
+            blocked = true;
+            resolve();
+          },
+          { once: true },
+        ),
+      );
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) location.reload();
+    });
+  } else startConnection();
+} else {
+  window.addEventListener("storage", (e) => {
+    if (e.key === cloudKey && e.newValue) location.reload();
+  });
+}
 if (
   "serviceWorker" in navigator &&
   window.isSecureContext &&
