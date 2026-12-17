@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#fcfaf6" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Brown Magic · Caja de prueba</title>
+    <link rel="icon" href="assets/logo.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="assets/logo.png" alt="" />Brown Magic</div>
+      <nav aria-label="Secciones">
+        <button data-go="sale"><i data-icon="layout-grid"></i>Caja</button>
+        <button data-go="day">
+          <i data-icon="chart-no-axes-column"></i>Mi día
+        </button>
+      </nav>
+      <div class="utilities">
+        <span class="demo">Demo local</span
+        ><button class="square" id="full" aria-label="Pantalla completa">
+          <i data-icon="maximize"></i>
+        </button>
+      </div>
+    </header>
+    <div id="warning" hidden>
+      Sin almacenamiento local. Las ventas de prueba pueden perderse al cerrar.
+    </div>
+    <main id="sale">
+      <section class="shop" aria-label="Productos">
+        <div id="filters"></div>
+        <div id="grid"></div>
+      </section>
+      <aside>
+        <div class="ticket-head">
+          <h2>Venta actual</h2>
+          <button id="empty" class="square" aria-label="Vaciar venta" disabled>
+            <i data-icon="trash-2"></i>
+          </button>
+        </div>
+        <div id="lines"></div>
+        <div class="total-area">
+          <div class="between">
+            <span id="count"></span><span id="subtotal"></span>
+          </div>
+          <div class="between total" aria-live="polite">
+            Total <strong id="total"></strong>
+          </div>
+          <button class="primary" id="pay">
+            Cobrar <i data-icon="arrow-right"></i>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <section id="day" hidden></section>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
