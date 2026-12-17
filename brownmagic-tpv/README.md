@@ -8,7 +8,11 @@ La carta de Brown Magic incluye espresso 2,20 €, espresso doble 2,90 €, cort
 
 ## Cajas
 
-Usá «Elegir caja» en Todos o Cajas para seleccionar de 6 a 30 galletas. Se mantienen los tres accesos directos. El precio va de 10 € a 43 € en pasos de 1,50 € hasta 28 unidades. Las cajas de 29 y 30 cuestan 44 € y 45 €. El botón + del ticket agrega otra caja del mismo tamaño. Las galletas sueltas mantienen su precio individual.
+Usá «Elegir caja» en Todos o Cajas para seleccionar de 6 a 30 galletas. Se mantienen los tres accesos directos. El precio va de 10 € a 43 € en pasos de 1,50 € hasta 28 unidades. Las cajas de 29 y 30 cuestan 44 € y 45 €. Para cada caja, seleccioná las unidades de cada sabor. «Completar» asigna el resto al sabor elegido. El botón + del ticket duplica esa combinación. «Editar una caja» modifica una sola copia. Las galletas sueltas mantienen su precio individual.
+
+## Galletas por sabor
+
+Mi día suma galletas sueltas y en cajas para cada uno de los seis sabores. Las ventas anuladas quedan fuera del recuento. Las cajas vendidas antes de esta actualización figuran sin desglose. Las nuevas columnas del CSV contienen las unidades netas por sabor para cada venta. Los precios de las cajas son independientes del reparto de sabores.
 
 ## Probar una venta
 

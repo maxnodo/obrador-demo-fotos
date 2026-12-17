@@ -1051,3 +1051,186 @@ dialog.coffee-dialog {
     margin-top: 10px;
   }
 }
+dialog.mix-dialog {
+  width: min(96vw, 790px);
+  padding: clamp(12px, 2.4vh, 24px);
+}
+.mix-progress,
+.flavor > div,
+.flavor-counts > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mix-progress {
+  color: var(--green);
+  margin: 4px 0 10px;
+}
+.mix-progress progress {
+  accent-color: var(--green);
+  flex: 1;
+  min-width: 0;
+  height: 14px;
+}
+.mix-progress button {
+  color: var(--muted);
+  padding: 0 6px;
+}
+.flavor-list,
+.flavor-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.flavor {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+  padding: 8px 10px;
+}
+.flavor.chosen {
+  border-color: var(--green);
+  background: #f3faf6;
+}
+.flavor img,
+.flavor-counts img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  transform: scale(1.38);
+  flex-shrink: 0;
+}
+.flavor .mix-actions {
+  justify-content: space-between;
+  margin: 5px 0;
+}
+.mix-actions strong {
+  font-size: 22px;
+}
+.mix-actions button {
+  min-width: 54px;
+  border: 1px solid var(--border);
+  background: white;
+}
+.mix-actions button[data-change="1"] {
+  color: white;
+  background: var(--green);
+}
+.flavor [data-fill] {
+  width: 100%;
+  font-size: 14px;
+  background: #f6eee2;
+  padding: 0 4px;
+  min-height: 40px;
+}
+.mix-detail {
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.edit-box {
+  color: var(--green);
+  font-size: 14px;
+  padding: 0;
+  min-height: 38px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.flavor-report {
+  background: #fff;
+  border-radius: 18px;
+  padding: 18px;
+}
+.flavor-report .between {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#cookie-count {
+  color: var(--green);
+  white-space: nowrap;
+}
+.flavor-counts > div {
+  padding: 10px;
+  gap: 8px;
+  border-radius: 14px;
+  background: #faf5ec;
+}
+.flavor-counts strong {
+  font-size: 23px;
+  margin-left: auto;
+}
+.flavor-counts small {
+  display: block;
+  color: #736054;
+  font-size: 13px;
+}
+.flavor-report p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (max-height: 570px) and (min-width: 651px) {
+  dialog.mix-dialog {
+    padding: 10px 16px;
+  }
+  .mix-progress {
+    margin: 0 0 4px;
+  }
+  .flavor {
+    padding: 4px 10px;
+  }
+  .flavor img {
+    width: 34px;
+    height: 34px;
+  }
+  .mix-dialog .primary {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 850px) {
+  .flavor-counts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .flavor-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .flavor {
+    padding: 6px;
+  }
+  .flavor img {
+    width: 32px;
+    height: 32px;
+  }
+  .flavor > div {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .mix-actions button {
+    min-width: 42px;
+    padding: 0 8px;
+  }
+  .mix-dialog .primary {
+    position: sticky;
+    bottom: 0;
+  }
+  .flavor-report {
+    padding: 12px;
+  }
+}
+@media (max-width: 530px) {
+  .flavor-counts {
+    grid-template-columns: 1fr;
+  }
+  .mix-progress {
+    font-size: 14px;
+  }
+  .mix-progress button {
+    font-size: 13px;
+  }
+  .flavor [data-fill] {
+    font-size: 13px;
+  }
+}

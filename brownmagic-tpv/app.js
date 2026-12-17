@@ -67,10 +67,60 @@ let category = "Todos",
   replace = false,
   pending = false,
   selectedDay = dayKey();
+const flavors = products.filter((p) => p.category === "Galletas");
+const units = (mix) => Object.values(mix).reduce((a, b) => a + b, 0);
+const recipeKey = (id, mix) =>
+  id +
+  ":" +
+  flavors
+    .filter((f) => mix[f.id])
+    .map((f) => f.id + "=" + mix[f.id])
+    .join(",");
+function cartLine(key, qty) {
+  // Plain product IDs include old boxes, for which the recipe is unknown.
+  if (catalog.has(key))
+    return { id: key, qty, total: catalog.get(key).price * qty };
+  const [id, recipe] = key.split(":");
+  const box = catalog.get(id);
+  if (!box?.size || !recipe) return null;
+  const mix = Object.fromEntries(
+    recipe.split(",").map((entry) => {
+      const [flavor, count] = entry.split("=");
+      return [flavor, Number(count)];
+    }),
+  );
+  if (
+    recipeKey(id, mix) !== key ||
+    !Object.values(mix).every((n) => Number.isInteger(n) && n > 0) ||
+    units(mix) !== box.size
+  )
+    return null;
+  return { id, qty, total: box.price * qty, mix };
+}
 const basket = () =>
   Object.entries(state.cart)
-    .filter(([id]) => catalog.has(id))
-    .map(([id, qty]) => ({ id, qty, total: catalog.get(id).price * qty }));
+    .map(([key, qty]) => cartLine(key, qty))
+    .filter(Boolean);
+const needsRecipe = (row) => catalog.get(row.id)?.size && !row.mix;
+function recipeText(row) {
+  if (!row.mix) return needsRecipe(row) ? "Sin desglose de sabores" : "";
+  return flavors
+    .filter((f) => row.mix[f.id])
+    .map((f) => row.mix[f.id] + " × " + f.name)
+    .join(" · ");
+}
+function flavorTotals(rows) {
+  const counts = flavors.map((f) => ({ ...f, loose: 0, boxed: 0 }));
+  let unknown = 0;
+  for (const row of rows) {
+    if (needsRecipe(row)) unknown += catalog.get(row.id).size * row.qty;
+    for (const f of counts) {
+      if (row.id === f.id) f.loose += row.qty;
+      f.boxed += (row.mix?.[f.id] || 0) * row.qty;
+    }
+  }
+  return { counts, unknown };
+}
 const picture = (p) => `assets/${p.image ?? p.id}.webp`;
 const button = (key, value, label, cls = "") =>
   `<button class="${cls}" data-${key}="${value}">${label}</button>`;
@@ -121,7 +171,7 @@ function drawGrid() {
 function chooseBox() {
   show(
     `<div class="between"><h2 id="modal-title">Galletas por caja</h2>${closeButton}</div>
-    <p>Tocá una cantidad para añadir una caja al ticket.</p>
+    <p>Elegí el tamaño y después los sabores.</p>
     <div class="sizes">${boxes
       .map(
         (box) =>
@@ -132,6 +182,89 @@ function chooseBox() {
       .join("")}</div>`,
     "box-dialog",
   );
+}
+function chooseFlavors(box, editingKey) {
+  const prior = editingKey && cartLine(editingKey, state.cart[editingKey]);
+  const mix = { ...prior?.mix };
+  show(
+    `<div class="between"><h2 id="modal-title">${box.name} · ${money(box.price)}</h2>${closeButton}</div>
+    <div class="mix-progress"><strong id="remaining" aria-live="polite"></strong><progress max="${box.size}" value="0"></progress>
+    <button id="restart-mix">Reiniciar</button></div>
+    <div class="flavor-list">${flavors
+      .map(
+        (f) => `
+      <div class="flavor" data-flavor="${f.id}">
+        <div><img src="${picture(f)}" alt=""><b>${f.name}</b></div>
+        <div class="mix-actions">
+          <button data-change="-1" aria-label="Restar ${f.name}">${icon("minus")}</button>
+          <strong>0</strong>
+          <button data-change="1" aria-label="Sumar ${f.name}">${icon("plus")}</button>
+        </div>
+        <button data-fill aria-label="Completar con ${f.name}">Completar</button>
+      </div>`,
+      )
+      .join("")}</div>
+    <button class="primary" id="save-box" disabled>${prior ? "Guardar una caja" : "Añadir caja"}</button>`,
+    "mix-dialog",
+  );
+  const cards = modal.querySelectorAll("[data-flavor]");
+  function refresh() {
+    const left = box.size - units(mix);
+    $("#remaining").textContent =
+      left === 0
+        ? "Caja completa"
+        : left === 1
+          ? "Falta 1 galleta"
+          : `Faltan ${left} galletas`;
+    modal.querySelector("progress").value = box.size - left;
+    $("#save-box").disabled = left !== 0;
+    $("#restart-mix").disabled = left === box.size;
+    for (const card of cards) {
+      const qty = mix[card.dataset.flavor] || 0;
+      card.classList.toggle("chosen", qty > 0);
+      card.querySelector("strong").textContent = qty;
+      card.querySelector('[data-change="-1"]').disabled = !qty;
+      card.querySelector('[data-change="1"]').disabled = !left;
+      const fill = card.querySelector("[data-fill]");
+      fill.disabled = !left;
+      fill.textContent = left ? "Completar +" + left : "Completar";
+    }
+  }
+  for (const card of cards)
+    card.onclick = (event) => {
+      const btn = event.target.closest("button");
+      if (!btn || btn.disabled) return;
+      const id = card.dataset.flavor;
+      const delta = btn.hasAttribute("data-fill")
+        ? box.size - units(mix)
+        : Number(btn.dataset.change);
+      mix[id] = (mix[id] || 0) + delta;
+      refresh();
+    };
+  $("#restart-mix").onclick = () => {
+    for (const f of flavors) mix[f.id] = 0;
+    refresh();
+  };
+  $("#save-box").onclick = () => {
+    if (!modal.open || units(mix) !== box.size) return;
+    const key = recipeKey(box.id, mix);
+    if (key !== editingKey) {
+      if ((state.cart[key] || 0) >= 999) {
+        $("#remaining").textContent = "Máximo de 999 cajas iguales";
+        return;
+      }
+      if (prior && --state.cart[editingKey] === 0)
+        delete state.cart[editingKey];
+      adjust(key, 1);
+    }
+    modal.close();
+    revealLine(key);
+  };
+  refresh();
+}
+function revealLine(key) {
+  const row = $("#lines").querySelector(`[data-more="${key}"]`);
+  row?.closest(".line").scrollIntoView({ block: "nearest" });
 }
 function chooseCoffee(coffee) {
   const options = coffeeOptions(coffee);
@@ -190,13 +323,21 @@ function drawCart() {
     offset = list.scrollTop;
   list.innerHTML =
     rows
-      .map(({ id, qty, total }) => {
+      .map((row) => {
+        const { id, qty, total, mix } = row;
+        const key = mix ? recipeKey(id, mix) : id;
         const p = catalog.get(id);
         return `<div class="line"><img class="thumb" alt="" src="${picture(p)}"><div class="line-main">
       <div class="between"><b>${p.name}</b><strong>${money(total)}</strong></div>
+      ${
+        p.size
+          ? `<div class="mix-detail">${qty > 1 && mix ? "Por caja · " : ""}${recipeText(row)}</div>
+       <button class="edit-box" data-edit-box="${key}">${!mix ? "Elegir sabores" : qty > 1 ? "Editar una caja" : "Editar sabores"}</button>`
+          : ""
+      }
       <div class="stepper">
-        <button data-less="${id}" aria-label="Restar ${p.name}">${icon(qty === 1 ? "trash-2" : "minus")}</button>
-        <span>${qty}</span><button data-more="${id}" aria-label="Sumar ${p.name}">${icon("plus")}</button>
+        <button data-less="${key}" aria-label="Restar ${p.name}">${icon(qty === 1 ? "trash-2" : "minus")}</button>
+        <span>${qty}</span><button data-more="${key}" aria-label="Sumar ${p.name}">${icon("plus")}</button>
         <span class="each">${money(p.price)}/ud.</span>
       </div></div></div>`;
       })
@@ -275,7 +416,7 @@ function confirmSale() {
     total = sum(rows),
     cash = payment === 0,
     paid = cash ? received() : total;
-  if (!rows.length || paid < total) return;
+  if (!rows.length || paid < total || rows.some(needsRecipe)) return;
   pending = true;
   const time = new Date();
   state.sales.push({
@@ -301,6 +442,9 @@ const salesOnDay = () => state.sales.filter((s) => s.day === selectedDay);
 function drawDay() {
   const all = salesOnDay(),
     active = all.filter((s) => !s.void);
+  const { counts, unknown } = flavorTotals(active.flatMap((s) => s.rows));
+  const cookieCount =
+    unknown + counts.reduce((n, f) => n + f.loose + f.boxed, 0);
   const breakdown = [...catalog.values()]
     .map((p) => [
       p.name,
@@ -329,13 +473,24 @@ function drawDay() {
         return `<div class="metric">${name}<strong>${money(sum(part))}</strong>${part.length} ${part.length === 1 ? "venta" : "ventas"}</div>`;
       })
       .join("")}</div>
+    <div class="flavor-report">
+      <div class="between"><h3>Galletas por sabor</h3><b id="cookie-count">${cookieCount} en total</b></div>
+      <div class="flavor-counts">${counts
+        .map(
+          (f) => `<div data-count="${f.id}">
+        <img src="${picture(f)}" alt=""><div><b>${f.name}</b><small>Sueltas ${f.loose} · En cajas ${f.boxed}</small></div>
+        <strong>${f.loose + f.boxed}</strong></div>`,
+        )
+        .join("")}</div>
+      ${unknown ? `<p>Sin desglose de sabor: ${unknown} galletas de cajas anteriores.</p>` : ""}
+    </div>
     <div class="history"><section><h3>Historial de ventas</h3>${
       all
         .reverse()
         .map(
           (s) =>
             `<details><summary>${s.time} · ${methods[s.method]} <strong>${s.void ? "Anulada" : money(s.total)}</strong></summary>
-        <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id).name} · ${money(r.total)}</li>`).join("")}</ul>
+        <ul>${s.rows.map((r) => `<li>${r.qty} × ${catalog.get(r.id).name} · ${money(r.total)}${recipeText(r) ? `<br>${r.qty > 1 && r.mix ? "Por caja · " : ""}${recipeText(r)}` : ""}</li>`).join("")}</ul>
         ${s.method === 0 ? `<p>Recibido ${money(s.paid)} · Cambio ${money(s.paid - s.total)}</p>` : ""}
         ${s.void ? "" : button("void", s.id, "Anular venta", "danger")}</details>`,
         )
@@ -347,9 +502,14 @@ function drawDay() {
 function exportDay() {
   const amount = (n) => (n / 100).toFixed(2).replace(".", ",");
   const csv = [
-    "Fecha;Hora;Estado;Método;Total;Recibido;Cambio;Productos",
-    ...salesOnDay().map((s) =>
-      [
+    [
+      "Fecha;Hora;Estado;Método;Total;Recibido;Cambio;Productos",
+      ...flavors.map((f) => f.name),
+      "Sin desglose",
+    ].join(";"),
+    ...salesOnDay().map((s) => {
+      const { counts, unknown } = flavorTotals(s.void ? [] : s.rows);
+      return [
         s.day,
         s.time,
         s.void ? "Anulada" : "Registrada",
@@ -357,9 +517,19 @@ function exportDay() {
         amount(s.total),
         amount(s.paid),
         amount(s.paid - s.total),
-        s.rows.map((r) => r.qty + " x " + catalog.get(r.id).name).join(" | "),
-      ].join(";"),
-    ),
+        s.rows
+          .map(
+            (r) =>
+              r.qty +
+              " x " +
+              catalog.get(r.id).name +
+              (r.mix ? " (" + recipeText(r) + " por caja)" : ""),
+          )
+          .join(" | "),
+        ...counts.map((f) => f.loose + f.boxed),
+        unknown,
+      ].join(";");
+    }),
   ].join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -394,14 +564,21 @@ document.addEventListener("click", (e) => {
     chooseCoffee(coffeesById.get(d.add));
     return;
   }
-  if (d.size || d.variant) modal.close();
-  const added = d.size || d.variant || d.add;
+  if (d.editBox) {
+    const row = cartLine(d.editBox, state.cart[d.editBox]);
+    chooseFlavors(catalog.get(row.id), d.editBox);
+    return;
+  }
+  const box = catalog.get(d.size || d.add);
+  if (box?.size) {
+    chooseFlavors(box);
+    return;
+  }
+  if (d.variant) modal.close();
+  const added = d.variant || d.add;
   if (added || d.more || d.less) {
     adjust(added || d.more || d.less, d.less ? -1 : 1);
-    if (added) {
-      const row = $("#lines").querySelector(`[data-more="${added}"]`);
-      row?.closest(".line").scrollIntoView({ block: "nearest" });
-    }
+    if (added) revealLine(added);
   }
   if (b.id === "empty")
     ask(
@@ -415,6 +592,11 @@ document.addEventListener("click", (e) => {
       },
     );
   if (b.id === "pay") {
+    const unfinished = basket().find(needsRecipe);
+    if (unfinished) {
+      chooseFlavors(catalog.get(unfinished.id), unfinished.id);
+      return;
+    }
     pending = false;
     payment = 0;
     input = "";
